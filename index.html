@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#21132f">
+<title>Bhakti Interactive Live</title>
+<style>
+:root{--gold:#ffdc91;--bg:#160e20}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#fff;font-family:system-ui,-apple-system,"Noto Sans Devanagari",sans-serif}
+.app{max-width:480px;min-height:100svh;margin:auto;background:linear-gradient(#241331,#120c1b);display:flex;flex-direction:column}
+.top{padding:10px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:750}
+.live{background:#d9233c;padding:4px 10px;border-radius:20px;font-size:11px}
+.video{position:relative;width:100%;aspect-ratio:9/7;background:#08060b;overflow:hidden}
+.video iframe{width:100%;height:100%;border:0}
+.video-placeholder{height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:18px;color:#e8d7f0}
+.hero{padding:13px 14px 10px;text-align:center;background:radial-gradient(circle at 50% 0,#70436e,#281634 72%)}
+.hero .symbol{font-size:34px}.hero h1{font-size:25px;color:var(--gold);margin:3px 0}.hero p{margin:4px 0;font-weight:750;font-size:17px;line-height:1.4}
+.stats{display:flex;gap:9px;padding:10px 12px}
+.stat{flex:1;text-align:center;background:#ffffff12;border:1px solid #ffffff20;border-radius:12px;padding:7px}
+.stat b{display:block;color:var(--gold);font-size:21px}.stat small{font-size:10px;opacity:.8}
+.toast{text-align:center;min-height:22px;color:var(--gold);font-size:12px;padding:0 10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:8px 12px 14px}
+.jaap{border:1px solid #ffffff28;border-radius:14px;min-height:66px;background:linear-gradient(145deg,#644064,#392342);color:#fff;font:inherit;font-weight:750;font-size:16px;touch-action:manipulation}
+.jaap:active{transform:scale(.97);background:#88537a}.jaap small{display:block;font-size:10px;font-weight:500;opacity:.8;margin-top:3px}
+.jaap:last-child:nth-child(odd){grid-column:1/-1}
+.footer{font-size:10px;opacity:.65;text-align:center;padding:0 14px 12px}
+.admin{margin:10px 12px 18px;border:1px solid #ffffff25;border-radius:13px;padding:11px;background:#ffffff0b}
+.admin summary{font-size:12px;font-weight:700;cursor:pointer}
+.admin label{display:block;font-size:11px;margin:9px 0 4px;color:#eadcf2}
+.admin input{width:100%;padding:10px;border-radius:8px;border:1px solid #78627d;background:#180f20;color:white;font:inherit;font-size:12px}
+.admin button{margin-top:9px;background:#e8c477;color:#24152b;border:0;border-radius:8px;padding:9px 12px;font-weight:750}
+.status{font-size:11px;color:#f3d99e;margin-top:8px;line-height:1.4}
+</style>
+</head>
+<body>
+<main class="app">
+ <div class="top"><span>🙏 भक्ति जाप LIVE</span><span class="live">● LIVE</span></div>
+ <section class="video" id="videoBox"><div class="video-placeholder">यहाँ तुम्हारा YouTube Vertical Live दिखेगा।<br>नीचे सेटिंग में Live Video ID डालें।</div></section>
+ <section class="hero" id="hero"><div class="symbol" id="symbol">🌸</div><h1 id="heading">राधे राधे</h1><p id="prompt">108 बार नाम जाप करें</p><div>मन की इच्छा प्रभु के चरणों में रखें 🙏</div></section>
+ <div class="stats"><div class="stat"><b id="mine">0</b><small>आपके जाप</small></div><div class="stat"><b id="shared">—</b><small>सभी भक्तों के कुल जाप</small></div></div>
+ <div class="toast" id="toast">किसी भी नाम पर टैप करके जाप सुनें</div>
+ <section class="grid" id="grid"></section>
+ <div class="footer">हर क्लिक पर एक बार नाम जाप। आस्था व्यक्तिगत है; जाप किसी इच्छा की पूर्ति की गारंटी नहीं देता।</div>
+ <details class="admin">
+  <summary>⚙️ संचालक सेटिंग — वीडियो और साझा काउंटर</summary>
+  <label>YouTube Live Video ID (वीडियो URL के आखिरी हिस्से का ID)</label>
+  <input id="ytid" placeholder="उदाहरण: dQw4w9WgXcQ">
+  <label>Firebase Realtime Database URL</label>
+  <input id="dburl" placeholder="https://your-project-default-rtdb.firebaseio.com">
+  <label>Firebase Web Config (पूरा JSON)</label>
+  <input id="fbconfig" placeholder='{"apiKey":"...","authDomain":"...","databaseURL":"...","projectId":"..."}'>
+  <button id="connect">सेटिंग सेव / कनेक्ट करें</button>
+  <div class="status" id="status">अभी लोकल मोड है। साझा काउंटर के लिए Firebase प्रोजेक्ट की मुफ्त सेटिंग आवश्यक है।</div>
+ </details>
+</main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import {getDatabase,ref,runTransaction,onValue} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
+import {getAuth,signInAnonymously} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+const chants=[
+ ["🌸","राधे राधे","राधे राधे"],
+ ["🦚","हरे कृष्णा","हरे कृष्णा, हरे कृष्णा"],
+ ["🚩","जय श्री राम","जय श्री राम, जय श्री राम"],
+ ["🙏","राम राम","राम राम राम"],
+ ["🔱","हर हर महादेव","हर हर महादेव"],
+ ["🪷","जय श्री कृष्ण","जय श्री कृष्ण"],
+ ["🙏","जय हनुमान","जय हनुमान"]
+];
+let mine=0,db=null,sharedRef=null;
+const el=id=>document.getElementById(id);
+function speak(t){
+ if(!("speechSynthesis" in window)){el("toast").textContent="इस ब्राउज़र में आवाज उपलब्ध नहीं है।";return;}
+ speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="hi-IN";u.rate=.84;u.pitch=1.02;
+ const v=speechSynthesis.getVoices().find(x=>x.lang.toLowerCase().startsWith("hi"));if(v)u.voice=v;speechSynthesis.speak(u);
+}
+chants.forEach(([emoji,label,spoken])=>{
+ const b=document.createElement("button");b.className="jaap";b.innerHTML=`${emoji} ${label}<small>टैप करें और सुनें</small>`;
+ b.addEventListener("click",async()=>{
+  mine++;el("mine").textContent=mine;el("toast").textContent=`${label} • आपका जाप ${mine}`;
+  speak(spoken);
+  if(sharedRef){try{await runTransaction(sharedRef,n=>(Number(n)||0)+1)}catch(e){el("status").textContent="साझा काउंटर अपडेट नहीं हुआ: "+e.message}}
+ });
+ el("grid").appendChild(b);
+});
+const scenes=[
+ ["🌸","राधे राधे","108 बार नाम जाप करें","radial-gradient(circle at 50% 0,#8c4e82,#281634 72%)"],
+ ["🦚","हरे कृष्णा","प्रेम से प्रभु का नाम जपें","radial-gradient(circle at 50% 0,#287d78,#1b3549 72%)"],
+ ["🚩","जय श्री राम","108 बार श्री राम का स्मरण करें","radial-gradient(circle at 50% 0,#b86a36,#482638 72%)"],
+ ["🔱","हर हर महादेव","भक्ति भाव से जाप करें","radial-gradient(circle at 50% 0,#596eac,#272343 72%)"],
+ ["🙏","जय हनुमान","श्रद्धा से बजरंगबली का नाम लें","radial-gradient(circle at 50% 0,#bd5639,#482238 72%)"]
+];let s=0;
+setInterval(()=>{s=(s+1)%scenes.length;el("symbol").textContent=scenes[s][0];el("heading").textContent=scenes[s][1];el("prompt").textContent=scenes[s][2];el("hero").style.background=scenes[s][3]},10000);
+el("connect").addEventListener("click",async()=>{
+ const id=el("ytid").value.trim(),url=el("dburl").value.trim(),raw=el("fbconfig").value.trim();
+ if(id){el("videoBox").innerHTML=`<iframe src="https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&playsinline=1" title="Bhakti live" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;}
+ if(!url||!raw){el("status").textContent="वीडियो सेट हो गया (यदि ID दी है)। साझा काउंटर के लिए Firebase URL और Config भरें।";return;}
+ try{
+  const cfg=JSON.parse(raw);cfg.databaseURL=url;
+  const app=initializeApp(cfg,"bhakti-"+Date.now());db=getDatabase(app);const auth=getAuth(app);
+  await signInAnonymously(auth);sharedRef=ref(db,"bhaktiJaap/total");
+  onValue(sharedRef,snap=>{el("shared").textContent=Number(snap.val()||0).toLocaleString("en-IN")});
+  el("status").textContent="Firebase जुड़ गया। साझा काउंटर चालू है।";
+ }catch(e){el("status").textContent="कनेक्शन में समस्या: "+e.message}
+});
+</script>
+</body>
+</html>
