@@ -69,11 +69,38 @@ const chants=[
 ];
 let mine=0,db=null,sharedRef=null;
 const el=id=>document.getElementById(id);
-function speak(t){
- if(!("speechSynthesis" in window)){el("toast").textContent="इस ब्राउज़र में आवाज उपलब्ध नहीं है।";return;}
- speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="hi-IN";u.rate=.84;u.pitch=1.02;
- const v=speechSynthesis.getVoices().find(x=>x.lang.toLowerCase().startsWith("hi"));if(v)u.voice=v;speechSynthesis.speak(u);
+
+function speak(t) {
+  if (!("speechSynthesis" in window)) {
+    el("toast").textContent = "इस ब्राउज़र में आवाज उपलब्ध नहीं है।";
+    return;
+  }
+
+  const synth = window.speechSynthesis;
+  synth.cancel();
+
+  const u = new SpeechSynthesisUtterance(t);
+  u.lang = "hi-IN";
+  u.rate = 0.88;
+  u.pitch = 1.05;
+  u.volume = 1;
+
+  const voices = synth.getVoices();
+  const v = voices.find(x => x.lang.toLowerCase() === "hi-in")
+    || voices.find(x => x.lang.toLowerCase().startsWith("hi"));
+
+  if (v) u.voice = v;
+
+  u.onerror = () => {
+    el("toast").textContent = "आवाज नहीं चल पाई। मोबाइल की Hindi Voice सेटिंग जाँचें।";
+  };
+
+  setTimeout(() => {
+    synth.resume();
+    synth.speak(u);
+  }, 120);
 }
+ 
 chants.forEach(([emoji,label,spoken])=>{
  const b=document.createElement("button");b.className="jaap";b.innerHTML=`${emoji} ${label}<small>टैप करें और सुनें</small>`;
  b.addEventListener("click",async()=>{
